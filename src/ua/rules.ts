@@ -1,5 +1,5 @@
-import {UaOsRule} from './os/rule';
-import {UaRule} from './rule';
+import type {UaOsRule} from './os/rule';
+import type {UaRule} from './rule';
 
 /** Windows NT version → marketing version. */
 const WINDOWS_NT_VERSIONS: Readonly<Record<string, string>> = {
