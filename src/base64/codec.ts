@@ -4,6 +4,15 @@
  * format (a legacy text field, a debug dump), not for carrying binary data
  * inside JSON, which is what binary codecs exist to avoid.
  *
+ * Gotchas:
+ * - Standard alphabet only (`+`, `/`, `=` padding). URL-safe base64 (`-`, `_`) is
+ *   not understood: those characters are skipped, so the result is silently wrong.
+ * - Decoding is lenient, not validating: characters outside the alphabet are
+ *   skipped, padding isn't checked, and truncated input decodes as far as it goes.
+ *   Garbage in gives some bytes out, never an error.
+ * - Both directions allocate (the string, the result array, and a temporary array
+ *   while decoding). Keep base64 off hot paths.
+ *
  * Copied from the moonworks-client xray codec (`bot/src/xray/codec/bytes.ts`).
  *
  * @category Base64
@@ -26,9 +35,10 @@ const LOOKUP = ((): Int16Array => {
  */
 export const Base64Codec = {
 	/**
-	 * Encode bytes as a padded base64 string.
+	 * Encode bytes as a padded, standard-alphabet base64 string (4 characters per 3
+	 * bytes, so about a third larger than the input).
 	 * @param bytes		Bytes to encode.
-	 * @returns			The base64 string.
+	 * @returns			The base64 string; `''` for no bytes.
 	 */
 	encode(bytes: Uint8Array): string {
 		let out = '';
@@ -52,8 +62,13 @@ export const Base64Codec = {
 	},
 
 	/**
-	 * Decode a base64 string. Characters outside the base64 alphabet
-	 * (whitespace, `=` padding) are skipped.
+	 * Decode a standard-alphabet base64 string. Characters outside the alphabet
+	 * (whitespace, `=` padding, and also URL-safe `-` and `_`) are skipped, and
+	 * leftover bits at the end are dropped.
+	 *
+	 * Gotcha: never fails, so it can't tell you the input was bad. Validate the
+	 * string's format first when it comes from outside.
+	 *
 	 * @param base64	The base64 string.
 	 * @returns			The decoded bytes.
 	 */

@@ -26,6 +26,21 @@ describe('ByteCodec', () => {
 			expect(ByteCodec.writeFixedString(view, 0, 'abcd', 4)).toBe(4);
 		});
 
+		it('should throw instead of reading past the end of the view', () => {
+			const buffer = new Uint8Array([0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48]);
+			const view = new DataView(buffer.buffer, 0, 4);
+			expect(ByteCodec.readFixedString(view, 0, 4)).toBe('ABCD');
+			expect(() => ByteCodec.readFixedString(view, 0, 8)).toThrow(RangeError);
+			expect(() => ByteCodec.readFixedString(view, -1, 2)).toThrow(RangeError);
+		});
+
+		it('should throw instead of writing past the end of the view', () => {
+			const buffer = new Uint8Array(8);
+			const view = new DataView(buffer.buffer, 0, 4);
+			expect(() => ByteCodec.writeFixedString(view, 2, 'ab', 4)).toThrow(RangeError);
+			expect(Array.from(buffer)).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
+		});
+
 		it('should throw when the string is wider than the field', () => {
 			const view = new DataView(new ArrayBuffer(8));
 			expect(() => ByteCodec.writeFixedString(view, 0, 'abcde', 4)).toThrow(RangeError);

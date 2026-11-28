@@ -4,6 +4,18 @@
  * module load has no side effects, and falls back to a pure-JS implementation
  * on a host that lacks them (for example a bare jsdom test environment).
  *
+ * Gotchas:
+ * - The platform and the fallback disagree on bad input. The platform encoder
+ *   writes a lone surrogate as U+FFFD (`EF BF BD`) and the platform decoder turns
+ *   malformed bytes into U+FFFD. The fallback encoder writes a lone surrogate as its
+ *   own 3-byte form (`ED A0 80`, not valid UTF-8), and the fallback decoder doesn't
+ *   validate at all: a stray byte can swallow the bytes after it. Results only
+ *   match for well-formed input; run `utf8Validate` on untrusted bytes first.
+ * - Which implementation is used is decided once, on first use, and cached.
+ *   Replacing `globalThis.TextEncoder` later has no effect; tests that need the
+ *   fallback call `encodeFallback` / `decodeFallback` directly or load a fresh
+ *   module.
+ *
  * Copied from the moonworks-client xray codec (`bot/src/xray/codec/bytes.ts`).
  *
  * @category Utf8
@@ -20,6 +32,7 @@ interface Utf8Decoder {
 let cachedEncoder: Utf8Encoder | null = null;
 let cachedDecoder: Utf8Decoder | null = null;
 
+/** The platform `TextEncoder` if the host has one, else the fallback; resolved once and cached. */
 function resolveEncoder(): Utf8Encoder {
 	if (cachedEncoder !== null) {
 		return cachedEncoder;
@@ -29,6 +42,7 @@ function resolveEncoder(): Utf8Encoder {
 	return cachedEncoder;
 }
 
+/** The platform `TextDecoder` if the host has one, else the fallback; resolved once and cached. */
 function resolveDecoder(): Utf8Decoder {
 	if (cachedDecoder !== null) {
 		return cachedDecoder;
@@ -40,6 +54,11 @@ function resolveDecoder(): Utf8Decoder {
 
 /**
  * Pure-JS UTF-8 encoder, for a host without `TextEncoder`.
+ *
+ * Gotchas: a lone surrogate is encoded as its own 3-byte form instead of U+FFFD,
+ * and it builds a temporary number array, so it is slower and allocates more than
+ * the platform encoder. Only a fallback.
+ *
  * @param value		String to encode.
  * @returns			Its UTF-8 bytes.
  */
@@ -73,8 +92,12 @@ function encodeFallback(value: string): Uint8Array {
 }
 
 /**
- * Pure-JS UTF-8 decoder, for a host without `TextDecoder`. Does not validate;
- * use `utf8Validate` first when the input is untrusted.
+ * Pure-JS UTF-8 decoder, for a host without `TextDecoder`.
+ *
+ * Gotcha: does not validate. A stray continuation byte or a truncated sequence
+ * produces wrong characters and can swallow the bytes after it, where the platform
+ * decoder would give U+FFFD. Use `utf8Validate` first when the input is untrusted.
+ *
  * @param bytes		UTF-8 bytes.
  * @returns			The decoded string.
  */
@@ -118,19 +141,27 @@ function decodeFallback(bytes: Uint8Array): string {
  */
 export const Utf8Codec = {
 	/**
-	 * UTF-8 encode a string.
+	 * UTF-8 encode a string into a new array.
+	 *
+	 * Gotcha: allocates a new array every call. To put a string into a payload, use
+	 * `ByteWriter.writeString`, which encodes straight into the writer's buffer.
+	 *
 	 * @param value		String to encode.
-	 * @returns			Its UTF-8 bytes.
+	 * @returns			Its UTF-8 bytes. A lone surrogate becomes U+FFFD (see the module comment).
 	 */
 	encode(value: string): Uint8Array {
 		return resolveEncoder().encode(value);
 	},
 
 	/**
-	 * UTF-8 decode bytes. Accepts a view into a larger buffer (a `subarray`),
-	 * so a field can be decoded in place without copying.
+	 * UTF-8 decode bytes. Accepts a view into a larger buffer (a `subarray`), so a
+	 * field can be decoded in place without copying the bytes first.
+	 *
+	 * Gotcha: never fails. Malformed bytes become U+FFFD (platform) or wrong
+	 * characters (fallback); validate untrusted input with `utf8Validate` first.
+	 *
 	 * @param bytes		UTF-8 bytes.
-	 * @returns			The decoded string.
+	 * @returns			The decoded string (a new string; strings always allocate).
 	 */
 	decode(bytes: Uint8Array): string {
 		return resolveDecoder().decode(bytes);

@@ -1,6 +1,9 @@
 export {Assert} from './assert';
 export {Base64Codec} from './base64/codec';
 export {ByteCodec} from './byte/codec';
+export {ByteReader} from './byte/reader';
+export {ByteWriter} from './byte/writer';
+export {ByteWriterPool} from './byte/writer/pool';
 export {AssertError} from './assert/error';
 export type {AssertErrorInit} from './assert/error/init';
 export type {AssertMatcher} from './assert/matcher';
