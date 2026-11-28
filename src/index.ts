@@ -1,4 +1,6 @@
 export {Assert} from './assert';
+export {Base64Codec} from './base64/codec';
+export {ByteCodec} from './byte/codec';
 export {AssertError} from './assert/error';
 export type {AssertErrorInit} from './assert/error/init';
 export type {AssertMatcher} from './assert/matcher';
@@ -29,6 +31,7 @@ export {UaParser} from './ua/parser';
 export type {UaParserResult} from './ua/parser/result';
 export {UrlParser} from './url/parser';
 export type {UrlParserResult} from './url/parser/result';
+export {Utf8Codec} from './utf8/codec';
 export {utf8Scan} from './utf8/scan';
 export type {Utf8ScanResult} from './utf8/scan/result';
 export {utf8Validate} from './utf8/validate';
