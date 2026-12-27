@@ -29,6 +29,27 @@ describe('routerPathSplit', () => {
 		expect(routerPathSplit('/a/:id', false)).toEqual({ok: false, code: 'path-bad-segment'});
 	});
 
+	it('should accept : after the first character of a request segment', () => {
+		expect(routerPathSplit('/catalog/tmdb:movie:550/details', false)).toEqual({
+			ok: true,
+			segments: ['catalog', 'tmdb:movie:550', 'details']
+		});
+		expect(routerPathSplit('/a/b:', false)).toEqual({ok: true, segments: ['a', 'b:']});
+		expect(routerPathSplit('/a/b::c', false)).toEqual({ok: true, segments: ['a', 'b::c']});
+	});
+
+	it.each([['/:'], ['/:a'], ['/a/::b'], ['/a/:1']])('should refuse a request segment starting with : in %p', (path) => {
+		expect(routerPathSplit(path, false)).toEqual({ok: false, code: 'path-bad-segment'});
+	});
+
+	it.each([['/a:b'], ['/tmdb:movie:550'], ['/a/b:']])('should refuse : inside a literal pattern segment in %p', (pattern) => {
+		expect(routerPathSplit(pattern, true)).toEqual({ok: false, code: 'path-bad-segment'});
+	});
+
+	it('should still refuse an encoded : in a request segment', () => {
+		expect(routerPathSplit('/tmdb%3Amovie%3A550', false)).toEqual({ok: false, code: 'path-bad-segment'});
+	});
+
 	it('should check the length limit before splitting', () => {
 		const path = '/' + 'a/'.repeat(RouterDefaults.maxPathLength);
 		expect(routerPathSplit(path, false)).toEqual({ok: false, code: 'path-too-long'});

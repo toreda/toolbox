@@ -159,6 +159,29 @@ describe('RouterVersionedGroup', () => {
 			).toEqual({ok: false, code: 'group-gates-invalid'});
 		});
 
+		it('refuses a null gate list rather than reading it as no gates', () => {
+			expect(
+				dispatcher.versionedGroup('/catalog', {
+					served: [v(1, 0)],
+					outcomes: versionOutcomes,
+					gates: null as unknown as RouterGate<TestEnv>[]
+				})
+			).toEqual({ok: false, code: 'group-gates-invalid'});
+		});
+
+		it('reads an undefined gate list as no gates', () => {
+			const group = ok(
+				dispatcher.versionedGroup('/catalog', {served: [v(1, 0)], outcomes: versionOutcomes, gates: undefined})
+			);
+			expect(group.gates).toHaveLength(0);
+		});
+
+		it.each([[null], [undefined], ['init'], [1]])('refuses the init %p without throwing', (init) => {
+			expect(
+				dispatcher.versionedGroup('/catalog', init as unknown as Parameters<typeof dispatcher.versionedGroup>[1])
+			).toEqual({ok: false, code: 'group-versions-invalid'});
+		});
+
 		it('nests inside a plain group after its prefix and gates', () => {
 			const gate = pass('passport');
 			const parent = okGroup(dispatcher.group('/shard', [gate]));

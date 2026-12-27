@@ -26,6 +26,17 @@ describe('wrapWords', () => {
 				expect(wrapWords(LOREM, {width})).toBe(wrapWords(LOREM));
 			}
 		});
+
+		it('should fall back to the default for an integer past the safe range', () => {
+			// 1e21 prints as `1e+21`, which is not a valid quantifier bound.
+			for (const width of [1e21, Number.MAX_VALUE, Number.MAX_SAFE_INTEGER + 1]) {
+				expect(wrapWords(LOREM, {width})).toBe(wrapWords(LOREM));
+			}
+		});
+
+		it('should accept the largest safe integer as a width', () => {
+			expect(wrapWords('aa bb', {width: Number.MAX_SAFE_INTEGER})).toBe('  aa bb');
+		});
 	});
 
 	describe('Width', () => {

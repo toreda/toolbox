@@ -175,5 +175,15 @@ describe('Router', () => {
 		it('never treats a parameter name in a request path as a parameter', () => {
 			expect(router.match('DELETE', '/session/:sessionId')).toEqual({kind: 'path-invalid', code: 'path-bad-segment'});
 		});
+
+		it('captures a value holding : as written', () => {
+			const result = router.match('GET', '/item/tmdb:movie:550/detail');
+			expect(result).toMatchObject({kind: 'found', handler: 'item-detail', pattern: '/item/:itemId/detail'});
+			expect(result.kind === 'found' && result.params.get('itemId')).toBe('tmdb:movie:550');
+		});
+
+		it('never matches a literal route with a value holding :', () => {
+			expect(router.match('POST', '/sign-in:x')).toEqual({kind: 'not-found'});
+		});
 	});
 });

@@ -1,3 +1,6 @@
+// last_review_pass: 2026-12-27T12:03:22Z | Michael Brich | anthropic | claude-fable-5-2 | effort=unknown
+// last_fix_pass: 2026-12-27T12:09:49Z | Michael Brich | anthropic | claude-fable-5-2 | effort=unknown
+
 import type {WrapWordsOptions} from './words/options';
 
 /**
@@ -53,9 +56,11 @@ function trimLineEnds(str: string): string {
  * line rather than being split, unless `cut` is set — so a line can exceed
  * `width` but content is never silently lost.
  *
- * Line breaks already present in the input are preserved: they act as
- * break characters, so text after one starts a new line regardless of how
- * much room was left on the previous one.
+ * Line breaks already present in the input are kept between lines: they
+ * act as break characters, so text after one starts a new line regardless
+ * of how much room was left on the previous one. Two cases lose breaks, as
+ * in `word-wrap`: line breaks before the first word are dropped, and with
+ * `cut` a run of line breaks counts as one, so blank lines are not kept.
  *
  * @param str		Text to wrap. Measured in UTF-16 code units, so astral
  * 					characters (emoji) count as two toward `width`.
@@ -72,10 +77,12 @@ export function wrapWords(str: string, options?: WrapWordsOptions): string {
 
 	// A fractional or non-positive width makes the quantifier below either
 	// invalid or unsatisfiable, so anything but a positive integer resolves
-	// to the default rather than failing at match time.
+	// to the default rather than failing at match time. The integer must be
+	// a safe one: from 1e21 a number prints in exponent form (`1e+21`), which
+	// turns the quantifier into literal text.
 	const requested = options?.width;
 	const width =
-		typeof requested === 'number' && Number.isInteger(requested) && requested > 0
+		typeof requested === 'number' && Number.isSafeInteger(requested) && requested > 0
 			? requested
 			: DEFAULT_WIDTH;
 

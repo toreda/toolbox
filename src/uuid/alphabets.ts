@@ -1,3 +1,5 @@
+// last_review_pass: 2026-12-27T12:03:22Z | Michael Brich | anthropic | claude-fable-5-2 | effort=unknown
+
 /**
  * Named alphabet presets for short id generation. Each preset is an ordered
  * string of unique single-code-unit characters. Short id lengths are derived

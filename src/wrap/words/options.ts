@@ -8,8 +8,8 @@ export interface WrapWordsOptions {
 	/**
 	 * Maximum line length, in UTF-16 code units, before wrapping to a new
 	 * line. Measured against the wrapped content only — `indent` is not
-	 * counted toward the width. Non-integer, zero, and negative values fall
-	 * back to the default.
+	 * counted toward the width. Non-integer, zero, and negative values, and
+	 * integers above `Number.MAX_SAFE_INTEGER`, fall back to the default.
 	 * @default 50
 	 */
 	width?: number;

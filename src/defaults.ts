@@ -31,4 +31,14 @@ export class Defaults {
 		 */
 		DestreakWeightMin: 0.5
 	} as const;
+
+	/** User agent parsing (`UaParser`). */
+	public static Ua = {
+		/**
+		 * Longest user agent string `UaParser` reads, in UTF-16 code units; the rest is cut off first.
+		 * The header is untrusted and some rule patterns backtrack, so this bounds the cost of one parse.
+		 * Real user agents stay well below it.
+		 */
+		MaxLength: 512
+	} as const;
 }

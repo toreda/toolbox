@@ -3,6 +3,10 @@
  * authoritative definition of the behavior of versioned groups. Functional
  * divergence from it is a defect in this file, not the spec.
  */
+
+// last_review_pass: 2026-12-27T12:03:22Z | Michael Brich | anthropic | claude-fable-5-2 | effort=unknown
+// last_fix_pass: 2026-12-27T12:09:49Z | Michael Brich | anthropic | claude-fable-5-2 | effort=unknown
+
 import {RouterDefaults} from '../defaults';
 import type {RouterGate} from '../gate';
 import type {RouterGroupErrorCode} from '../group/error/code';
@@ -80,6 +84,12 @@ export class RouterVersionedGroup<TEnv> {
 	 * prefix is required: it is checked alone, then joined to the parent's.
 	 * Called by `RouterDispatcher.versionedGroup` and
 	 * `RouterGroup.versionedGroup`.
+	 *
+	 * @constraint `init` must be an object. Any other value, `null` included,
+	 * has no served list and is refused as `group-versions-invalid`.
+	 * @constraint `init.gates` must be an array when given. Only `undefined`
+	 * means no gates; any other value, `null` included, is refused as
+	 * `group-gates-invalid`: it is never read as no gates.
 	 */
 	public static create<TEnv>(
 		sink: RouterVersionedGroupSink<TEnv>,
@@ -88,7 +98,11 @@ export class RouterVersionedGroup<TEnv> {
 		prefix: string,
 		init: RouterVersionedGroupInit<TEnv>
 	): RouterVersionedGroupResult<TEnv> {
-		const gates = init.gates ?? [];
+		if (typeof init !== 'object' || init === null) {
+			return {ok: false, code: 'group-versions-invalid'};
+		}
+
+		const gates = init.gates === undefined ? [] : init.gates;
 		if (!Array.isArray(gates)) {
 			return {ok: false, code: 'group-gates-invalid'};
 		}
@@ -119,6 +133,14 @@ export class RouterVersionedGroup<TEnv> {
 	 * `/<prefix>/:version<pattern>`; each later one, with another version,
 	 * only adds a handler beside the earlier ones. The pattern must start
 	 * with `/`; `/` registers `/<prefix>/:version` itself.
+	 *
+	 * @constraint `pattern` must be a string that starts with `/`; anything
+	 * else is refused as `route-pattern-malformed`.
+	 * @constraint `since` must hold a whole `major` and `minor`, each from 0
+	 * to `RouterDefaults.maxVersionDigits` nines (999); anything else is
+	 * refused as `route-version-invalid`. It must also be a version the group
+	 * serves, a served major with a minor at or below that major's served
+	 * minor; otherwise it is refused as `route-version-unserved`.
 	 */
 	public add(
 		method: RouterMethod,

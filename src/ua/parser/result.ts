@@ -1,3 +1,5 @@
+// last_review_pass: 2026-12-27T12:03:22Z | Michael Brich | anthropic | claude-fable-5-2 | effort=unknown
+
 /**
  * Parsed user agent breakdown returned by `UaParser.parse`. Every field a
  * user agent string doesn't expose is `null` — no field is ever omitted,
@@ -6,7 +8,11 @@
  * @category UaParser
  */
 export interface UaParserResult {
-	/** The raw user agent string the result was parsed from ('' when absent). */
+	/**
+	 * The user agent string the result was parsed from ('' when absent). A
+	 * string longer than `Defaults.Ua.MaxLength` is cut to that length before
+	 * parsing, and this holds the cut string.
+	 */
 	ua: string;
 	browser: {
 		/** Browser name, e.g. `'Chrome'`, `'Firefox'`, `'Safari'`, `'Edge'`. */

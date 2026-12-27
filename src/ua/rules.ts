@@ -1,3 +1,6 @@
+// last_review_pass: 2026-12-27T12:03:22Z | Michael Brich | anthropic | claude-fable-5-2 | effort=unknown
+// last_fix_pass: 2026-12-27T12:09:49Z | Michael Brich | anthropic | claude-fable-5-2 | effort=unknown
+
 import type {UaOsRule} from './os/rule';
 import type {UaRule} from './rule';
 
@@ -15,6 +18,11 @@ const WINDOWS_NT_VERSIONS: Readonly<Record<string, string>> = {
 /**
  * Static rule tables used by `UaParser`. Each table is tried in order and
  * the first match wins, so ordering encodes specificity.
+ *
+ * Several patterns backtrack more than linearly on a crafted string (a
+ * `.*` between two tokens). They are only safe because `UaParser` cuts its
+ * input to `Defaults.Ua.MaxLength` before any rule runs; run them on
+ * nothing longer.
  *
  * @category UaParser
  */
@@ -94,7 +102,8 @@ export class UaRules {
 		{name: 'Tizen', pattern: /\bTizen[/ ]([\d.]+)/},
 		{name: 'Tizen', pattern: /\bTizen\b/},
 		{name: 'webOS', pattern: /\b(?:web0s|webos)(?:\.tv)?(?:\/([\d.]+))?/i},
-		{name: 'PlayStation', pattern: /\bPlayStation\b/},
+		// Case-insensitive: the PS3 reports itself as `PLAYSTATION 3`.
+		{name: 'PlayStation', pattern: /\bPlayStation\b/i},
 		{name: 'Ubuntu', pattern: /\bUbuntu(?:[/ ]([\d.]+))?/},
 		{name: 'Fedora', pattern: /\bFedora(?:[/ ]([\d.]+))?/},
 		{name: 'Debian', pattern: /\bDebian\b/},

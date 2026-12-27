@@ -54,6 +54,18 @@ describe('routerVersionParse', () => {
 		expect(routerVersionParse(segment)).toBeNull();
 	});
 
+	it('accepts the longest valid segment', () => {
+		const nines = '9'.repeat(RouterDefaults.maxVersionDigits);
+		expect(routerVersionParse(`v${nines}.${nines}`)).toEqual({major: Number(nines), minor: Number(nines)});
+	});
+
+	it.each([['v' + '.'.repeat(4096)], ['v1.0' + '.0'.repeat(4096)], ['v1.' + '0'.repeat(4096)]])(
+		'refuses an over-long segment',
+		(segment) => {
+			expect(routerVersionParse(segment)).toBeNull();
+		}
+	);
+
 	it.each([[null], [undefined], [1], [{}], [['v1.0']]])('refuses the non-string %p', (segment) => {
 		expect(routerVersionParse(segment)).toBeNull();
 	});

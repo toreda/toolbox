@@ -1,3 +1,4 @@
+import {Defaults} from '../../src/defaults';
 import {UaParser} from '../../src/ua/parser';
 
 const UA = {
@@ -271,6 +272,85 @@ describe('UaParser', () => {
 		it('should tolerate missing input', () => {
 			expect(UaParser.browser(null)).toEqual({name: null, version: null, major: null});
 			expect(UaParser.device(undefined)).toEqual({vendor: null, model: null, type: null});
+		});
+	});
+
+	describe('input limit', () => {
+		it('should read a string of exactly the maximum length whole', () => {
+			const ua = 'a'.repeat(Defaults.Ua.MaxLength);
+			expect(UaParser.parse(ua).ua).toBe(ua);
+		});
+
+		it('should cut a longer string to the maximum length before parsing', () => {
+			const padding = ' '.repeat(Defaults.Ua.MaxLength);
+			const result = UaParser.parse(padding + 'Chrome/126.0.0.0');
+			expect(result.ua).toBe(padding);
+			expect(result.browser.name).toBeNull();
+		});
+
+		it('should apply the limit in the section helpers', () => {
+			const padding = ' '.repeat(Defaults.Ua.MaxLength);
+			expect(UaParser.browser(padding + 'Chrome/126.0.0.0').name).toBeNull();
+			expect(UaParser.engine(padding + 'Chrome/126.0.0.0').name).toBeNull();
+			expect(UaParser.os(padding + 'Windows NT 10.0').name).toBeNull();
+			expect(UaParser.device(padding + 'iPhone').type).toBeNull();
+			expect(UaParser.cpu(padding + 'x86_64').architecture).toBeNull();
+		});
+
+		it('should parse a hostile Android string of maximum length quickly', () => {
+			const ua = 'Android 1;' + ' '.repeat(Defaults.Ua.MaxLength);
+			const start = Date.now();
+			expect(UaParser.parse(ua).device).toEqual({vendor: null, model: null, type: 'tablet'});
+			// The old lazy model pattern took over 50ms here; the linear one takes well under 1ms.
+			expect(Date.now() - start).toBeLessThan(25);
+		});
+	});
+
+	describe('Android model', () => {
+		it('should end the model at Build/ in a legacy layout', () => {
+			const ua = 'Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; SM-T530 Build/KOT49H) AppleWebKit/534.30';
+			expect(UaParser.device(ua)).toEqual({vendor: 'Samsung', model: 'SM-T530', type: 'tablet'});
+		});
+
+		it('should end the model at Build/ when the string stops before a closing token', () => {
+			expect(UaParser.device('Android 13; Pixel 8 Build/TQ3A').model).toBe('Pixel 8');
+		});
+
+		it('should report no model when the segment is never closed', () => {
+			expect(UaParser.device('Android 13; Pixel 8').model).toBeNull();
+		});
+
+		it('should keep a Build/ token that no whitespace precedes as part of the model', () => {
+			expect(UaParser.device('(Linux; Android 13; XBuild/1)').model).toBe('XBuild/1');
+		});
+
+		it.each([['Mobile'], ['Tablet'], ['wv'], ['rv:109.0']])('should not report %p as a model', (token) => {
+			expect(UaParser.device(`(Android 13; ${token})`).model).toBeNull();
+		});
+	});
+
+	describe('conflicting tokens', () => {
+		it('should not report an iPhone for a Windows Phone 8.1 user agent', () => {
+			const ua =
+				'Mozilla/5.0 (Mobile; Windows Phone 8.1; Android 4.0; ARM; Trident/7.0; Touch; rv:11.0; ' +
+				'IEMobile/11.0; NOKIA; Lumia 930) like iPhone OS 7_0_3 Mac OS X AppleWebKit/537 ' +
+				'(KHTML, like Gecko) Mobile Safari/537';
+			const result = UaParser.parse(ua);
+			expect(result.os.name).toBe('Windows Phone');
+			expect(result.device).toEqual({vendor: null, model: null, type: 'mobile'});
+		});
+
+		it('should still report an Xbox that carries the Windows Phone token as a console', () => {
+			const ua =
+				'Mozilla/5.0 (Windows Phone 10.0; Android 4.2.1; Xbox; Xbox One) AppleWebKit/537.36 ' +
+				'(KHTML, like Gecko) Chrome/46.0.2486.0 Mobile Safari/537.36 Edge/13.10586';
+			expect(UaParser.device(ua)).toEqual({vendor: 'Microsoft', model: 'Xbox One', type: 'console'});
+		});
+
+		it('should name the OS of the uppercase PS3 user agent', () => {
+			const result = UaParser.parse('Mozilla/5.0 (PLAYSTATION 3; 3.55)');
+			expect(result.os.name).toBe('PlayStation');
+			expect(result.device).toEqual({vendor: 'Sony', model: 'PlayStation 3', type: 'console'});
 		});
 	});
 });
