@@ -107,6 +107,36 @@ describe('Router', () => {
 			expect(router.match('GET', '/item/first/detail')).toMatchObject({handler: 'first-detail'});
 		});
 
+		describe('pattern', () => {
+			it('reports the registered pattern for a literal route', () => {
+				expect(router.match('POST', '/sign-in')).toMatchObject({kind: 'found', pattern: '/sign-in'});
+			});
+
+			it('reports the registered pattern for a parameter route', () => {
+				expect(router.match('GET', '/item/second/detail')).toMatchObject({
+					kind: 'found',
+					pattern: '/item/:itemId/detail'
+				});
+				expect(router.match('DELETE', '/session/abc')).toMatchObject({
+					kind: 'found',
+					pattern: '/session/:sessionId'
+				});
+			});
+
+			it('reports the literal pattern when a literal wins over a parameter route', () => {
+				expect(router.match('GET', '/item/first/detail')).toMatchObject({
+					kind: 'found',
+					handler: 'first-detail',
+					pattern: '/item/first/detail'
+				});
+			});
+
+			it('reports the root pattern', () => {
+				router.add('GET', '/', 'root');
+				expect(router.match('GET', '/')).toMatchObject({kind: 'found', pattern: '/'});
+			});
+		});
+
 		it('reports not found for an unknown path', () => {
 			expect(router.match('GET', '/nope')).toEqual({kind: 'not-found'});
 			expect(router.match('GET', '/sign-in/extra/segments')).toEqual({kind: 'not-found'});

@@ -91,7 +91,7 @@ export class Router<THandler> {
 			}
 		}
 
-		const entry: RouterEntry<THandler> = {method, segments: split.segments, paramNames, handler};
+		const entry: RouterEntry<THandler> = {method, pattern, segments: split.segments, paramNames, handler};
 		group.push(entry);
 		this.routesBySegmentCount.set(split.segments.length, group);
 
@@ -121,7 +121,7 @@ export class Router<THandler> {
 
 		const literal = this.literalRoutes.get(Router.literalKey(method, pathname));
 		if (literal) {
-			return {kind: 'found', handler: literal.handler, params: EMPTY_PARAMS};
+			return {kind: 'found', handler: literal.handler, pattern: literal.pattern, params: EMPTY_PARAMS};
 		}
 
 		const group = this.routesBySegmentCount.get(split.segments.length);
@@ -136,7 +136,12 @@ export class Router<THandler> {
 			}
 
 			if (entry.method === method) {
-				return {kind: 'found', handler: entry.handler, params: Router.readParams(entry, split.segments)};
+				return {
+					kind: 'found',
+					handler: entry.handler,
+					pattern: entry.pattern,
+					params: Router.readParams(entry, split.segments)
+				};
 			}
 
 			if (!allowed.includes(entry.method)) {

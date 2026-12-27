@@ -81,7 +81,7 @@ The same path may be registered under different methods.
 
 | `kind` | Meaning | Extra fields |
 | --- | --- | --- |
-| `found` | A route matched. | `handler`, `params` |
+| `found` | A route matched. | `handler`, `pattern`, `params` |
 | `not-found` | No route has this path under any method. | |
 | `method-not-allowed` | The path matches routes under other methods only. | `allowed`: those methods |
 | `method-unsupported` | The method is not one of `routerMethods`. | |
@@ -92,6 +92,7 @@ Rules:
 - The path is validated before the method, so an invalid path reports `path-invalid` whatever the method.
 - A literal route wins over a parameter route for the same path.
 - Among parameter routes that match, the first registered wins.
+- `pattern` is the matched route's pattern exactly as it was passed to `add`, for a literal or a parameter route alike.
 - `params` maps each parameter name to its segment, as written. It is empty for a literal route.
 
 ## Reference Example
@@ -101,9 +102,9 @@ router.add('POST', '/sign-in', a)
 router.add('GET', '/item/:itemId/detail', b)
 router.add('GET', '/item/first/detail', c)
 
-match('POST', '/sign-in')            -> found, handler a, no params
-match('GET',  '/item/second/detail') -> found, handler b, params {itemId: 'second'}
-match('GET',  '/item/first/detail')  -> found, handler c
+match('POST', '/sign-in')            -> found, handler a, pattern '/sign-in', no params
+match('GET',  '/item/second/detail') -> found, handler b, pattern '/item/:itemId/detail', params {itemId: 'second'}
+match('GET',  '/item/first/detail')  -> found, handler c, pattern '/item/first/detail'
 match('GET',  '/sign-in')            -> method-not-allowed, allowed ['POST']
 match('GET',  '/nope')               -> not-found
 match('TRACE','/sign-in')            -> method-unsupported

@@ -6,7 +6,8 @@ import type {RouterPathErrorCode} from './path/error/code';
  * Result of `Router.match`. Exactly one `kind` per outcome, so a caller
  * never infers the cause from a shared value.
  *
- * - `found`: the handler of the route and its parameter values.
+ * - `found`: the handler of the route, the pattern it was registered with,
+ *   and its parameter values.
  * - `not-found`: no route has this path.
  * - `method-not-allowed`: the path exists under other methods, listed in
  *   `allowed`.
@@ -16,7 +17,7 @@ import type {RouterPathErrorCode} from './path/error/code';
  * @category Router
  */
 export type RouterMatch<THandler> =
-	| {readonly kind: 'found'; readonly handler: THandler; readonly params: RouterParams}
+	| {readonly kind: 'found'; readonly handler: THandler; readonly pattern: string; readonly params: RouterParams}
 	| {readonly kind: 'not-found'}
 	| {readonly kind: 'method-not-allowed'; readonly allowed: readonly RouterMethod[]}
 	| {readonly kind: 'method-unsupported'}

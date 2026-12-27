@@ -7,6 +7,8 @@ import type {RouterMethod} from './method';
  */
 export interface RouterEntry<THandler> {
 	readonly method: RouterMethod;
+	/** The pattern exactly as it was passed to `add`. */
+	readonly pattern: string;
 	readonly segments: readonly string[];
 	/** For each segment, its parameter name, or null for a literal segment. */
 	readonly paramNames: readonly (string | null)[];
