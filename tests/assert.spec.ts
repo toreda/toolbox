@@ -131,6 +131,12 @@ describe('Assert', () => {
 			expect(() => Assert.deepEqual({a: [1, {b: 2}]}, {a: [1, {b: 3}]})).toThrow(AssertError);
 		});
 
+		it('should not let a non-enumerable key stand in for an enumerable one', () => {
+			const expected: Record<string, number> = {b: 2};
+			Object.defineProperty(expected, 'a', {value: 1, enumerable: false});
+			expect(() => Assert.deepEqual({a: 1}, expected)).toThrow(AssertError);
+		});
+
 		it('should throw for missing or extra keys', () => {
 			expect(() => Assert.deepEqual({a: 1}, {a: 1, b: undefined})).toThrow(AssertError);
 			expect(() => Assert.deepEqual({a: 1, b: 2}, {a: 1})).toThrow(AssertError);
@@ -273,6 +279,27 @@ describe('Assert', () => {
 		it('should throw for non-string input', () => {
 			expect(() => Assert.match(1 as unknown as string, /1/)).toThrow(AssertError);
 			expect(() => Assert.doesNotMatch(1 as unknown as string, /1/)).toThrow(AssertError);
+		});
+
+		it('should give the same answer each time for a pattern with the g or y flag', () => {
+			for (const pattern of [/world/g, /hello/y]) {
+				for (let i = 0; i < 3; i++) {
+					expect(() => Assert.match('hello world', pattern)).not.toThrow();
+					expect(() => Assert.doesNotMatch('hello world', pattern)).toThrow(AssertError);
+				}
+
+				expect(pattern.lastIndex).toBe(0);
+			}
+		});
+
+		it('should give the same answer each time for a g-flag matcher in throws', () => {
+			const matcher = /boom/g;
+			const thrower = (): never => {
+				throw new Error('boom');
+			};
+			for (let i = 0; i < 3; i++) {
+				expect(() => Assert.throws(thrower, matcher)).not.toThrow();
+			}
 		});
 
 		it('should invert with doesNotMatch', () => {

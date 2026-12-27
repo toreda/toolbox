@@ -4,17 +4,20 @@
  * defect in this file, not the spec. If this file fundamentally changes
  * shape or function, update the spec in the same change.
  */
+
+// last_review_pass: 2026-12-27T11:43:06Z | Michael Brich | anthropic | claude-fable-5-2 | effort=unknown
+// last_fix_pass: 2026-12-27T11:50:29Z | Michael Brich | anthropic | claude-fable-5-2 | effort=unknown
+
 import type {RouterAddErrorCode} from './router/add/error/code';
 import type {RouterAddResult} from './router/add/result';
 import {RouterDefaults} from './router/defaults';
 import type {RouterEntry} from './router/entry';
 import type {RouterMatch} from './router/match';
 import {type RouterMethod, routerMethods} from './router/method';
+import {routerParamPrefix} from './router/param/prefix';
 import type {RouterParams} from './router/params';
 import type {RouterPathErrorCode} from './router/path/error/code';
 import {routerPathSplit} from './router/path/split';
-
-const PARAM_PREFIX = ':';
 
 const EMPTY_PARAMS: RouterParams = new Map<string, string>();
 
@@ -70,12 +73,12 @@ export class Router<THandler> {
 		const paramNames: (string | null)[] = [];
 		const seenNames = new Set<string>();
 		for (const segment of split.segments) {
-			if (!segment.startsWith(PARAM_PREFIX)) {
+			if (!segment.startsWith(routerParamPrefix)) {
 				paramNames.push(null);
 				continue;
 			}
 
-			const name = segment.slice(PARAM_PREFIX.length);
+			const name = segment.slice(routerParamPrefix.length);
 			if (seenNames.has(name)) {
 				return {ok: false, code: 'route-param-duplicate'};
 			}

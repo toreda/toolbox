@@ -14,6 +14,7 @@ Root spec for the `router` domain, `matching` feature. Defines the required beha
 | Match result | `src/router/match.ts` (`RouterMatch`) |
 | Parameter values | `src/router/params.ts` (`RouterParams`) |
 | Registration result | `src/router/add/result.ts` (`RouterAddResult`), `src/router/add/error/code.ts` (`RouterAddErrorCode`) |
+| Parameter marker | `src/router/param/prefix.ts` (`routerParamPrefix`) |
 | Path rules | `src/router/path/split.ts` (`routerPathSplit`), `src/router/path/split/result.ts` (`RouterPathSplitResult`), `src/router/path/error/code.ts` (`RouterPathErrorCode`) |
 | Stored route | `src/router/entry.ts` (`RouterEntry`, internal) |
 | Tests | `tests/router.spec.ts`, `tests/router/path/split.spec.ts` |
@@ -40,6 +41,7 @@ Root spec for the `router` domain, `matching` feature. Defines the required beha
 | `maxSegments` | 8 |
 | `maxSegmentLength` | 64 characters |
 | `maxRoutes` | 128 per router |
+| `maxVersionDigits` | 3, per number of a route version. Not used by `Router`; see `router-dispatch-main.md`, Versioned Groups. |
 
 ## Path Rules
 
@@ -72,6 +74,7 @@ When `allowParams` is true (a route pattern), a segment may instead be a paramet
 | `route-pattern-bad-segment` | Path rule 5 or 6 failed, or a parameter name is invalid. |
 | `route-param-duplicate` | Two parameters in one pattern share a name. |
 | `route-duplicate` | A route with the same method already matches exactly the same paths. Two patterns that differ only in the name of a parameter are duplicates. |
+| `route-gates-invalid` | Never returned by `Router.add`. `RouterDispatcher.add` returns it for a gate list that is not an array (`router-dispatch-main.md`). |
 
 The same path may be registered under different methods.
 

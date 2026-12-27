@@ -1,3 +1,6 @@
+// last_review_pass: 2026-12-27T11:43:06Z | Michael Brich | anthropic | claude-fable-5-2 | effort=unknown
+// last_fix_pass: 2026-12-27T11:50:29Z | Michael Brich | anthropic | claude-fable-5-2 | effort=unknown
+
 import {AssertError} from './assert/error';
 import type {AssertMatcher} from './assert/matcher';
 
@@ -46,6 +49,19 @@ function truncate(text: string): string {
 	}
 
 	return `${text.slice(0, MAX_INSPECT_LENGTH - 3)}...`;
+}
+
+/**
+ * `pattern.test(text)` from the start of the text. A `g` or `y` pattern keeps
+ * `lastIndex` between calls, so one pattern used in two assertions would pass
+ * and fail in turn; it is set to 0 before the test and again after it.
+ */
+function regexTest(pattern: RegExp, text: string): boolean {
+	pattern.lastIndex = 0;
+	const matched = pattern.test(text);
+	pattern.lastIndex = 0;
+
+	return matched;
 }
 
 /** Throw the `AssertError` for a failed assertion. */
@@ -214,7 +230,9 @@ function deepCompareObjects(
 	const other = expected as Record<string | symbol, unknown>;
 
 	for (const key of actualKeys) {
-		if (!Object.prototype.hasOwnProperty.call(expected, key)) {
+		// Enumerable, not only own: the counts above are of enumerable keys, so a
+		// hidden key on `expected` must not stand in for one of them.
+		if (!Object.prototype.propertyIsEnumerable.call(expected, key)) {
 			return false;
 		}
 
@@ -367,7 +385,7 @@ function setsEqual(
 function matcherPasses(thrown: unknown, matcher: AssertMatcher): boolean {
 	if (matcher instanceof RegExp) {
 		const text = thrown instanceof Error ? thrown.message : String(thrown);
-		return matcher.test(text);
+		return regexTest(matcher, text);
 	}
 
 	if (typeof matcher === 'function') {
@@ -580,7 +598,7 @@ export const Assert: Assert = {
 			raise('match', message, `Assert.match expects a string, got ${typeof value}.`, value, pattern);
 		}
 
-		if (!pattern.test(value)) {
+		if (!regexTest(pattern, value)) {
 			raise(
 				'match',
 				message,
@@ -602,7 +620,7 @@ export const Assert: Assert = {
 			);
 		}
 
-		if (pattern.test(value)) {
+		if (regexTest(pattern, value)) {
 			raise(
 				'doesNotMatch',
 				message,

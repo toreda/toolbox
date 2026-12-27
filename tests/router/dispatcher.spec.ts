@@ -59,6 +59,19 @@ describe('RouterDispatcher', () => {
 		});
 	});
 
+	describe('add gates', () => {
+		it.each([[null], [{}], ['gate'], [5]])('refuses a gate list that is not an array: %p', async (gates) => {
+			const handler = async (): Promise<Response> => new Response('a');
+			expect(dispatcher.add('GET', '/a', handler, gates as unknown as RouterGate<TestEnv>[])).toEqual({
+				ok: false,
+				code: 'route-gates-invalid'
+			});
+
+			const response = await dispatcher.fetch(request('GET', '/a'), env);
+			expect(await bodyOf(response)).toBe('not-found');
+		});
+	});
+
 	describe('fetch', () => {
 		describe('found', () => {
 			it('runs the handler with the request, env and route context', async () => {
@@ -166,7 +179,7 @@ describe('RouterDispatcher', () => {
 			let handler: jest.Mock;
 
 			beforeEach(() => {
-				preflight = jest.fn((req: Request) =>
+				preflight = jest.fn<ReturnType<RouterPreflight<TestEnv>>, Parameters<RouterPreflight<TestEnv>>>((req) =>
 					req.method === 'OPTIONS' ? new Response(null, {status: 204}) : undefined
 				);
 				handler = jest.fn(async () => new Response('item'));

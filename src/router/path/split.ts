@@ -1,8 +1,10 @@
+// last_review_pass: 2026-12-27T11:43:06Z | Michael Brich | anthropic | claude-fable-5-2 | effort=unknown
+
 import {RouterDefaults} from '../defaults';
+import {routerParamPrefix} from '../param/prefix';
 import type {RouterPathSplitResult} from './split/result';
 
 const PATH_SEPARATOR = '/';
-const PARAM_PREFIX = ':';
 /** Characters a literal segment may hold: the URL unreserved set. */
 const SEGMENT_PATTERN = /^[A-Za-z0-9._~-]+$/;
 /** Characters a parameter name may hold, after the prefix. */
@@ -49,9 +51,9 @@ export function routerPathSplit(path: unknown, allowParams: boolean): RouterPath
 			return {ok: false, code: 'path-bad-segment'};
 		}
 
-		const isParam = allowParams && segment.startsWith(PARAM_PREFIX);
+		const isParam = allowParams && segment.startsWith(routerParamPrefix);
 		const valid = isParam
-			? PARAM_NAME_PATTERN.test(segment.slice(PARAM_PREFIX.length))
+			? PARAM_NAME_PATTERN.test(segment.slice(routerParamPrefix.length))
 			: SEGMENT_PATTERN.test(segment);
 
 		if (!valid) {

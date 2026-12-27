@@ -4,6 +4,10 @@
  * defect in this file, not the spec. If this file fundamentally changes
  * shape or function, update the spec in the same change.
  */
+
+// last_review_pass: 2026-12-27T11:43:06Z | Michael Brich | anthropic | claude-fable-5-2 | effort=unknown
+// last_fix_pass: 2026-12-27T11:50:29Z | Michael Brich | anthropic | claude-fable-5-2 | effort=unknown
+
 import {Router} from '../router';
 import type {RouterAddResult} from './add/result';
 import type {RouterContext} from './context';
@@ -14,9 +18,15 @@ import type {RouterDispatcherOutcomes} from './dispatcher/outcomes';
 import type {RouterGate} from './gate';
 import {RouterGroup} from './group';
 import type {RouterGroupResult} from './group/result';
+import type {RouterGroupSinks} from './group/sinks';
 import type {RouterHandler} from './handler';
 import type {RouterMethod} from './method';
 import type {RouterPreflight} from './preflight';
+import {routerVersionParse} from './version/parse';
+import type {RouterVersionRule} from './version/rule';
+import {RouterVersionedGroup} from './versioned/group';
+import type {RouterVersionedGroupInit} from './versioned/group/init';
+import type {RouterVersionedGroupResult} from './versioned/group/result';
 
 /** Status of the bodyless response sent when the error handler itself fails. */
 const FALLBACK_STATUS = 500;
@@ -30,11 +40,16 @@ interface StepCodes {
 const HANDLER_CODES: StepCodes = {threw: 'handler-threw', badReturn: 'handler-bad-return'};
 const OUTCOME_CODES: StepCodes = {threw: 'outcome-threw', badReturn: 'outcome-bad-return'};
 
-/** What the dispatcher stores per route: its handler and its gates, in run order. */
-interface DispatchRoute<TEnv> {
-	readonly handler: RouterHandler<TEnv>;
-	readonly gates: readonly RouterGate<TEnv>[];
-}
+/**
+ * What the dispatcher stores per route: its gates, in run order, and either
+ * its one handler or, for a route of a versioned group, its version rule.
+ */
+type DispatchRoute<TEnv> =
+	| {readonly kind: 'plain'; readonly handler: RouterHandler<TEnv>; readonly gates: readonly RouterGate<TEnv>[]}
+	| {readonly kind: 'versioned'; readonly rule: RouterVersionRule<TEnv>; readonly gates: readonly RouterGate<TEnv>[]};
+
+/** The parts of a route context known from the match alone. */
+type MatchedContext = Omit<RouterContext, 'version'>;
 
 const NO_GATES: readonly never[] = Object.freeze([]);
 
@@ -54,16 +69,26 @@ export class RouterDispatcher<TEnv> {
 	private readonly router = new Router<DispatchRoute<TEnv>>();
 	private readonly outcomes: RouterDispatcherOutcomes<TEnv>;
 	private readonly preflight: RouterPreflight<TEnv> | null;
+	private readonly sinks: RouterGroupSinks<TEnv>;
 
 	constructor(init: RouterDispatcherInit<TEnv>) {
 		this.outcomes = init.outcomes;
 		this.preflight = init.preflight ?? null;
+		this.sinks = {
+			add: (method, pattern, handler, gates) => this.add(method, pattern, handler, gates),
+			addVersioned: (method, pattern, gates, rule) =>
+				this.router.add(method, pattern, {kind: 'versioned', rule, gates: RouterDispatcher.copyGates(gates)})
+		};
 	}
 
 	/**
 	 * Registers a route with the gates that run before its handler, in run
 	 * order. The list is copied, so changing the caller's array later changes
 	 * nothing. Same rules and result as `Router.add`; never throws.
+	 *
+	 * @constraint `gates` must be an array when given. Any other value,
+	 * `null` included, is refused as `route-gates-invalid` and registers
+	 * nothing: it is never read as no gates.
 	 */
 	public add(
 		method: RouterMethod,
@@ -71,8 +96,11 @@ export class RouterDispatcher<TEnv> {
 		handler: RouterHandler<TEnv>,
 		gates: readonly RouterGate<TEnv>[] = NO_GATES
 	): RouterAddResult {
-		const copy = gates.length === 0 ? NO_GATES : Object.freeze(gates.slice());
-		return this.router.add(method, pattern, {handler, gates: copy});
+		if (!Array.isArray(gates)) {
+			return {ok: false, code: 'route-gates-invalid'};
+		}
+
+		return this.router.add(method, pattern, {kind: 'plain', handler, gates: RouterDispatcher.copyGates(gates)});
 	}
 
 	/**
@@ -81,13 +109,17 @@ export class RouterDispatcher<TEnv> {
 	 * prefix. Refusals are result values; never throws.
 	 */
 	public group(prefix: string, gates: readonly RouterGate<TEnv>[] = NO_GATES): RouterGroupResult<TEnv> {
-		return RouterGroup.create<TEnv>(
-			(method, pattern, handler, routeGates) => this.add(method, pattern, handler, routeGates),
-			'',
-			NO_GATES,
-			prefix,
-			gates
-		);
+		return RouterGroup.create<TEnv>(this.sinks, '', NO_GATES, prefix, gates);
+	}
+
+	/**
+	 * Creates a top-level versioned group: paths are
+	 * `/<prefix>/v<major>.<minor>/<route>`. The request's version is checked
+	 * after the match and before every gate. Refusals are result values;
+	 * never throws.
+	 */
+	public versionedGroup(prefix: string, init: RouterVersionedGroupInit<TEnv>): RouterVersionedGroupResult<TEnv> {
+		return RouterVersionedGroup.create<TEnv>(this.sinks.addVersioned, '', NO_GATES, prefix, init);
 	}
 
 	/**
@@ -124,14 +156,13 @@ export class RouterDispatcher<TEnv> {
 		const match = this.router.match(request.method, url.pathname);
 		switch (match.kind) {
 			case 'found': {
-				const context: RouterContext = {params: match.params, pattern: match.pattern, url};
+				const matched: MatchedContext = {params: match.params, pattern: match.pattern, url};
 				const route = match.handler;
-				const stopped = await this.runGates(request, env, context, route.gates);
-				if (stopped !== null) {
-					return stopped;
+				if (route.kind === 'plain') {
+					return this.serve(request, env, {...matched, version: null}, route.gates, route.handler);
 				}
 
-				return this.run(request, env, context, HANDLER_CODES, () => route.handler(request, env, context));
+				return this.serveVersioned(request, env, matched, route.rule, route.gates);
 			}
 			case 'not-found':
 				return this.run(request, env, null, OUTCOME_CODES, () => this.outcomes.notFound(request, env));
@@ -146,6 +177,64 @@ export class RouterDispatcher<TEnv> {
 					this.outcomes.pathInvalid(request, env, match.code)
 				);
 		}
+	}
+
+	/** Runs a matched route's gates in order, then its handler if every gate passed. */
+	private async serve(
+		request: Request,
+		env: TEnv,
+		context: RouterContext,
+		gates: readonly RouterGate<TEnv>[],
+		handler: RouterHandler<TEnv>
+	): Promise<Response> {
+		const stopped = await this.runGates(request, env, context, gates);
+		if (stopped !== null) {
+			return stopped;
+		}
+
+		return this.run(request, env, context, HANDLER_CODES, () => handler(request, env, context));
+	}
+
+	/**
+	 * The version check of a versioned route, before any gate: parse the
+	 * version segment, check its major and minor against the versions the
+	 * group serves, then pick the handler with the highest version at or
+	 * below the request's within its major. No such handler is `notFound`.
+	 */
+	private async serveVersioned(
+		request: Request,
+		env: TEnv,
+		matched: MatchedContext,
+		rule: RouterVersionRule<TEnv>,
+		gates: readonly RouterGate<TEnv>[]
+	): Promise<Response> {
+		const segment = matched.params.get(RouterVersionedGroup.versionParam) ?? '';
+		const version = routerVersionParse(segment);
+		if (version === null) {
+			return this.run(request, env, null, OUTCOME_CODES, () => rule.outcomes.malformed(request, env, segment));
+		}
+
+		const line = rule.served.find((served) => served.major === version.major);
+		if (line === undefined) {
+			return this.run(request, env, null, OUTCOME_CODES, () =>
+				rule.outcomes.majorUnsupported(request, env, version)
+			);
+		}
+
+		if (version.minor > line.minor) {
+			return this.run(request, env, null, OUTCOME_CODES, () =>
+				rule.outcomes.minorUnsupported(request, env, version)
+			);
+		}
+
+		const chosen = rule.handlers.find(
+			(entry) => entry.since.major === version.major && entry.since.minor <= version.minor
+		);
+		if (chosen === undefined) {
+			return this.run(request, env, null, OUTCOME_CODES, () => this.outcomes.notFound(request, env));
+		}
+
+		return this.serve(request, env, {...matched, version}, gates, chosen.handler);
 	}
 
 	/**
@@ -211,6 +300,11 @@ export class RouterDispatcher<TEnv> {
 		}
 
 		return response instanceof Response ? response : RouterDispatcher.fallback();
+	}
+
+	/** A frozen copy of a gate list, so changing the caller's array later changes nothing. */
+	private static copyGates<TEnv>(gates: readonly RouterGate<TEnv>[]): readonly RouterGate<TEnv>[] {
+		return gates.length === 0 ? NO_GATES : Object.freeze(gates.slice());
 	}
 
 	private static fallback(): Response {

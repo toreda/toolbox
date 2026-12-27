@@ -3,16 +3,23 @@
  * authoritative definition of the behavior of route groups. Functional
  * divergence from it is a defect in this file, not the spec.
  */
+
+// last_review_pass: 2026-12-27T11:43:06Z | Michael Brich | anthropic | claude-fable-5-2 | effort=unknown
+// last_fix_pass: 2026-12-27T11:50:29Z | Michael Brich | anthropic | claude-fable-5-2 | effort=unknown
+
 import type {RouterAddResult} from './add/result';
 import type {RouterGate} from './gate';
 import type {RouterGroupAddMethodsResult} from './group/add/methods/result';
 import type {RouterGroupErrorCode} from './group/error/code';
 import type {RouterGroupResult} from './group/result';
-import type {RouterGroupSink} from './group/sink';
+import type {RouterGroupSinks} from './group/sinks';
 import type {RouterHandler} from './handler';
 import type {RouterMethod} from './method';
 import type {RouterPathErrorCode} from './path/error/code';
 import {routerPathSplit} from './path/split';
+import {RouterVersionedGroup} from './versioned/group';
+import type {RouterVersionedGroupInit} from './versioned/group/init';
+import type {RouterVersionedGroupResult} from './versioned/group/result';
 
 const NO_PREFIX = '';
 const ROOT_PATTERN = '/';
@@ -42,10 +49,10 @@ export class RouterGroup<TEnv> {
 	public readonly prefix: string;
 	/** Every gate the group's routes run, parents' first, in run order. */
 	public readonly gates: readonly RouterGate<TEnv>[];
-	private readonly sink: RouterGroupSink<TEnv>;
+	private readonly sinks: RouterGroupSinks<TEnv>;
 
-	private constructor(sink: RouterGroupSink<TEnv>, prefix: string, gates: readonly RouterGate<TEnv>[]) {
-		this.sink = sink;
+	private constructor(sinks: RouterGroupSinks<TEnv>, prefix: string, gates: readonly RouterGate<TEnv>[]) {
+		this.sinks = sinks;
 		this.prefix = prefix;
 		this.gates = gates;
 	}
@@ -57,7 +64,7 @@ export class RouterGroup<TEnv> {
 	 * to nest.
 	 */
 	public static create<TEnv>(
-		sink: RouterGroupSink<TEnv>,
+		sinks: RouterGroupSinks<TEnv>,
 		parentPrefix: string,
 		parentGates: readonly RouterGate<TEnv>[],
 		prefix: string,
@@ -79,12 +86,21 @@ export class RouterGroup<TEnv> {
 		}
 
 		const allGates = Object.freeze([...parentGates, ...gates]);
-		return {ok: true, group: new RouterGroup<TEnv>(sink, joined, allGates)};
+		return {ok: true, group: new RouterGroup<TEnv>(sinks, joined, allGates)};
 	}
 
 	/** Creates a child group: its prefix follows this one, its gates run after these. */
 	public group(prefix: string, gates: readonly RouterGate<TEnv>[] = []): RouterGroupResult<TEnv> {
-		return RouterGroup.create(this.sink, this.prefix, this.gates, prefix, gates);
+		return RouterGroup.create(this.sinks, this.prefix, this.gates, prefix, gates);
+	}
+
+	/**
+	 * Creates a versioned child group: `prefix` follows this group's prefix
+	 * and names the group, the version segment follows it, and its gates
+	 * run after these. The version check still runs before every gate.
+	 */
+	public versionedGroup(prefix: string, init: RouterVersionedGroupInit<TEnv>): RouterVersionedGroupResult<TEnv> {
+		return RouterVersionedGroup.create(this.sinks.addVersioned, this.prefix, this.gates, prefix, init);
 	}
 
 	/**
@@ -98,19 +114,27 @@ export class RouterGroup<TEnv> {
 			return {ok: false, code: 'route-pattern-malformed'};
 		}
 
-		return this.sink(method, full, handler, this.gates);
+		return this.sinks.add(method, full, handler, this.gates);
 	}
 
 	/**
 	 * Registers one route per method, in list order, all with the same
 	 * pattern and handler. Stops at the first refusal and reports its method;
 	 * methods before it stay registered. There is no "any method" route.
+	 *
+	 * @constraint `methods` must be an array with at least one method. A
+	 * value that is not an array is refused as `route-methods-invalid` and an
+	 * empty array as `route-methods-empty`; neither registers anything.
 	 */
 	public addMethods(
 		methods: readonly RouterMethod[],
 		pattern: string,
 		handler: RouterHandler<TEnv>
 	): RouterGroupAddMethodsResult {
+		if (!Array.isArray(methods)) {
+			return {ok: false, method: null, code: 'route-methods-invalid'};
+		}
+
 		if (methods.length === 0) {
 			return {ok: false, method: null, code: 'route-methods-empty'};
 		}

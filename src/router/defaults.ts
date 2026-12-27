@@ -14,5 +14,7 @@ export const RouterDefaults = {
 	/** Longest single segment accepted, in characters. */
 	maxSegmentLength: 64,
 	/** Most routes one router holds. */
-	maxRoutes: 128
+	maxRoutes: 128,
+	/** Most digits in each number of a route version (`v<major>.<minor>`), used by `RouterDispatcher`. */
+	maxVersionDigits: 3
 } as const;

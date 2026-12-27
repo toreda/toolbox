@@ -38,11 +38,15 @@ destreak.reset()     // forget all history
   full 53-bit precision. With no `crypto.getRandomValues`, the first draw throws
   `rng_failure:crypto_get_random_values:unavailable`: a missing platform API, not a gameplay failure.
 - **`uniform`.** Bounds in either order. `min === max` returns `min`. A non-finite bound counts as 0.
-  The result never equals `max`.
+  The result never equals `max`. Bounds more than `Number.MAX_VALUE` apart are still drawn across the
+  whole range.
 - **`uniformInt`.** Bounds in either order, rounded to the nearest integer; a non-finite bound counts
-  as 0. Every integer in the range, ends included, has equal odds.
+  as 0. A bound outside the safe-integer range is clamped to its nearest end. Every integer in the
+  range, ends included, has equal odds while `max - min` is below 2^53; a wider range still returns
+  an integer inside it.
 - **`roll`.** Hits when `unit × 100 < chance`. 0 or less never hits; 100 or more always does; `NaN`
-  never hits.
+  never hits, and neither does a chance that is not a number (a numeric string is not coerced).
+- **`unit`.** Always below 1, destreaked draws included.
 - **No allocation per draw**, with or without destreak.
 
 ## Destreaked Draws

@@ -1,3 +1,5 @@
+// last_review_pass: 2026-12-27T11:43:06Z | Michael Brich | anthropic | claude-fable-5-2 | effort=unknown
+
 import type {RouterContext} from './context';
 
 /**

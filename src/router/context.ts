@@ -1,4 +1,5 @@
 import type {RouterParams} from './params';
+import type {RouterVersion} from './version';
 
 /**
  * What the dispatcher knows about a matched request, passed to every
@@ -15,4 +16,6 @@ export interface RouterContext {
 	readonly pattern: string;
 	/** The request URL, parsed once, so no handler parses it again. */
 	readonly url: URL;
+	/** The request's version, for a route of a versioned group; null for any other route. */
+	readonly version: RouterVersion | null;
 }

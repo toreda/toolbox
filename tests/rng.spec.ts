@@ -65,6 +65,22 @@ describe('Rng', () => {
 			}
 		});
 
+		it('should draw across bounds more than Number.MAX_VALUE apart', () => {
+			let above = 0;
+			for (let i = 0; i < 1000; i++) {
+				const value = Rng.uniform(-1e308, 1e308);
+				expect(value).toBeGreaterThanOrEqual(-1e308);
+				expect(value).toBeLessThan(1e308);
+				if (value > 0) {
+					above++;
+				}
+			}
+
+			// Both halves of the range are reached: 1000 draws on one side has odds of 2^-1000.
+			expect(above).toBeGreaterThan(0);
+			expect(above).toBeLessThan(1000);
+		});
+
 		it('should keep destreaked draws in [min, max)', () => {
 			const destreak = new RngDestreak();
 			for (let i = 0; i < 10_000; i++) {
@@ -113,6 +129,16 @@ describe('Rng', () => {
 			expect(Rng.uniformInt(NaN, -Infinity)).toBe(0);
 		});
 
+		it('should clamp bounds outside the safe-integer range and stay inside it', () => {
+			for (let i = 0; i < 1000; i++) {
+				const value = Rng.uniformInt(-1e308, 1e308);
+				expect(Number.isSafeInteger(value)).toBe(true);
+			}
+
+			expect(Rng.uniformInt(1e308, 1e308)).toBe(Number.MAX_SAFE_INTEGER);
+			expect(Rng.uniformInt(-1e308, -1e308)).toBe(Number.MIN_SAFE_INTEGER);
+		});
+
 		it('should keep equal odds for every value when destreaked', () => {
 			const destreak = new RngDestreak({strata: 6});
 			const counts = [0, 0, 0, 0, 0, 0];
@@ -144,6 +170,12 @@ describe('Rng', () => {
 
 		it('should never hit with a non-number chance', () => {
 			expect(Rng.roll(NaN)).toBe(false);
+		});
+
+		it.each([['100'], [true], [null], [undefined], [{}]])('should never hit with the non-number chance %p', (chance) => {
+			for (let i = 0; i < 200; i++) {
+				expect(Rng.roll(chance as unknown as number)).toBe(false);
+			}
 		});
 
 		it('should hit at the given rate', () => {
@@ -210,6 +242,30 @@ describe('Rng', () => {
 	});
 
 	describe('crypto source', () => {
+		it('should keep a destreaked unit below 1 when every source word is at its maximum', () => {
+			const fill = jest
+				.spyOn(globalThis.crypto, 'getRandomValues')
+				.mockImplementation(<T extends ArrayBufferView | null>(words: T): T => {
+					(words as unknown as Uint32Array).fill(0xffffffff);
+					return words;
+				});
+			try {
+				jest.isolateModules(() => {
+					// eslint-disable-next-line @typescript-eslint/no-require-imports
+					const fresh = require('src/rng') as typeof import('src/rng');
+					const largest = 1 - 2 ** -53;
+					expect(fresh.Rng.unit()).toBe(largest);
+					// The top slice of 8: 7 + (1 - 2^-53) rounds to 8, and 8 / 8 is 1 without the clamp.
+					const value = fresh.Rng.unit(new RngDestreak({strata: 8}));
+					expect(value).toBe(largest);
+					expect(fresh.Rng.uniformInt(0, 9, new RngDestreak({strata: 8}))).toBe(9);
+					expect(fresh.Rng.roll(100, new RngDestreak({strata: 8}))).toBe(true);
+				});
+			} finally {
+				fill.mockRestore();
+			}
+		});
+
 		it('should throw when crypto.getRandomValues is unavailable', () => {
 			const original = Object.getOwnPropertyDescriptor(globalThis, 'crypto');
 			Object.defineProperty(globalThis, 'crypto', {value: undefined, configurable: true});

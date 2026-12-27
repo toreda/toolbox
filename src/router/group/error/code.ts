@@ -11,6 +11,9 @@
  *   outside the allowed set, or an invalid parameter name.
  * - `group-gates-invalid`: the gate list is not an array. Refused rather
  *   than read as no gates, so a group never silently drops its gates.
+ * - `group-versions-invalid`: a versioned group's served list is empty,
+ *   holds something other than a version with whole numbers in range, or
+ *   names a major twice.
  *
  * @category Router
  */
@@ -19,4 +22,5 @@ export type RouterGroupErrorCode =
 	| 'group-prefix-too-long'
 	| 'group-prefix-too-many-segments'
 	| 'group-prefix-bad-segment'
-	| 'group-gates-invalid';
+	| 'group-gates-invalid'
+	| 'group-versions-invalid';
