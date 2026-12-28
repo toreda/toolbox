@@ -13,6 +13,8 @@ import type {RouterVersionOutcomes} from './outcomes';
 export interface RouterVersionRule<TEnv> {
 	/** One entry per served major, holding that major's highest minor. */
 	readonly served: readonly RouterVersion[];
+	/** The version the `latest` segment stands for; null when the group has none. */
+	readonly latest: RouterVersion | null;
 	readonly outcomes: RouterVersionOutcomes<TEnv>;
 	readonly handlers: readonly RouterVersionedHandler<TEnv>[];
 }

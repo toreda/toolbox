@@ -16,5 +16,10 @@ export const RouterDefaults = {
 	/** Most routes one router holds. */
 	maxRoutes: 128,
 	/** Most digits in each number of a route version (`v<major>.<minor>`), used by `RouterDispatcher`. */
-	maxVersionDigits: 3
+	maxVersionDigits: 3,
+	/**
+	 * The version segment that stands for a versioned group's latest released
+	 * version: `/<group>/latest/<route>`. Lowercase only.
+	 */
+	latestSegment: 'latest'
 } as const;

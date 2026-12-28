@@ -144,6 +144,7 @@ The segment has already passed the path rules as a request path segment (`router
 
 - `dispatcher.versionedGroup(prefix, init)` creates a top-level versioned group. `group.versionedGroup(prefix, init)` creates one inside a plain group, after its prefix and gates. A versioned group has no child groups.
 - `init.served` lists the versions the group serves: one `{major, minor}` per served major, holding that major's highest minor. `[{major: 1, minor: 2}]` serves `v1.0`, `v1.1` and `v1.2`. It must be non-empty, with whole numbers from 0 to 999 and no major twice; otherwise `group-versions-invalid`. It is copied.
+- `init.latest` is optional: the version a request for `latest` runs (see The `latest` segment). It must be a version the group serves, a served major with a minor at or below that major's served minor; any other value, `null` included, is `group-latest-invalid`. It is copied.
 - `init.outcomes` supplies the response for each refused version (`RouterVersionOutcomes`). There are no defaults.
 - `init.gates` is optional and joins the parent's gates as for a plain group.
 - The prefix names the group and is required: `''` and `/` are refused as `group-prefix-malformed`. Otherwise the prefix rules of a plain group apply, alone and joined.
@@ -159,13 +160,24 @@ The segment has already passed the path rules as a request path segment (`router
 - The same method, pattern and version twice is `route-version-duplicate`.
 - Every other refusal is the `RouterAddErrorCode` of the first registration. A route's own `:version` parameter, or one in the prefix, is `route-param-duplicate`. A versioned route and a plain route that match the same paths are `route-duplicate`; for example `/catalog/:version/:titleId` beside a plain `/catalog/:a/:b`.
 
+### The `latest` segment
+
+A versioned group may name one of its served versions as its latest: `init.latest`. A request whose version segment is the word `latest` (`RouterDefaults.latestSegment`, lowercase only) is then answered exactly as a request for that version: `/catalog/latest/search` is `/catalog/v1.1/search` when the group's latest is `v1.1`.
+
+- **The project decides what latest is.** It is the latest released version, not the highest served: a group may serve `v1.2` for testing while `latest` stays `v1.1`. Moving `latest` is a change to `init.latest` and nothing else.
+- A client that wants whatever is current asks for `latest`; a client that needs one version asks for it by number. Both reach the same handlers.
+- A group with no `init.latest` has no `latest` segment: the word is malformed, as any other word.
+- `Latest`, `LATEST` and any other spelling are malformed.
+- `route.version` is the resolved version, never a marker for `latest`. `route.params.get('version')` is the segment as sent, `latest`.
+- `latest` passes checks 2 to 4 below as its resolved version. A route with no handler at or below that version in its major is `notFound`, so a route added at `v1.2` is not found at `latest` until `latest` reaches `v1.2`.
+
 ### The version check
 
 For a `found` match on a versioned route, the dispatcher runs these before any gate, the parent groups' gates included, so a bad version is refused before any credential is read:
 
 | Order | Check | Result when it fails |
 | --- | --- | --- |
-| 1 | The `:version` segment parses. | `outcomes.malformed(req, env, segment)`. |
+| 1 | The `:version` segment is `latest` and the group has a latest version, or it parses. | `outcomes.malformed(req, env, segment)`. |
 | 2 | The group serves the request's major. | `outcomes.majorUnsupported(req, env, version)`. |
 | 3 | The request's minor is at or below the group's minor for that major. | `outcomes.minorUnsupported(req, env, version)`. |
 | 4 | The route has a handler for this major with a version at or below the request's. | The dispatcher's `notFound(req, env)`. |

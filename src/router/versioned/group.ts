@@ -60,6 +60,8 @@ export class RouterVersionedGroup<TEnv> {
 	public readonly gates: readonly RouterGate<TEnv>[];
 	/** The versions the group serves: one entry per major, holding its highest minor. */
 	public readonly served: readonly RouterVersion[];
+	/** The version a request for `latest` runs; null when the group has none. */
+	public readonly latest: RouterVersion | null;
 	private readonly outcomes: RouterVersionOutcomes<TEnv>;
 	private readonly sink: RouterVersionedGroupSink<TEnv>;
 	/** The handlers of each registered route, highest version first, by method and full pattern. */
@@ -70,12 +72,14 @@ export class RouterVersionedGroup<TEnv> {
 		prefix: string,
 		gates: readonly RouterGate<TEnv>[],
 		served: readonly RouterVersion[],
+		latest: RouterVersion | null,
 		outcomes: RouterVersionOutcomes<TEnv>
 	) {
 		this.sink = sink;
 		this.prefix = prefix;
 		this.gates = gates;
 		this.served = served;
+		this.latest = latest;
 		this.outcomes = outcomes;
 	}
 
@@ -90,6 +94,11 @@ export class RouterVersionedGroup<TEnv> {
 	 * @constraint `init.gates` must be an array when given. Only `undefined`
 	 * means no gates; any other value, `null` included, is refused as
 	 * `group-gates-invalid`: it is never read as no gates.
+	 * @constraint `init.latest`, when given, must be a version the group
+	 * serves: a served major with a minor at or below that major's served
+	 * minor. Any other value, `null` included, is refused as
+	 * `group-latest-invalid`. Only `undefined` means the group has no
+	 * `latest`.
 	 */
 	public static create<TEnv>(
 		sink: RouterVersionedGroupSink<TEnv>,
@@ -112,6 +121,11 @@ export class RouterVersionedGroup<TEnv> {
 			return {ok: false, code: 'group-versions-invalid'};
 		}
 
+		const latest = RouterVersionedGroup.checkLatest(init.latest, served);
+		if (latest === undefined) {
+			return {ok: false, code: 'group-latest-invalid'};
+		}
+
 		const own = RouterVersionedGroup.checkPrefix(prefix);
 		if (own !== null) {
 			return {ok: false, code: own};
@@ -124,7 +138,7 @@ export class RouterVersionedGroup<TEnv> {
 		}
 
 		const allGates = Object.freeze([...parentGates, ...gates]);
-		return {ok: true, group: new RouterVersionedGroup<TEnv>(sink, joined, allGates, served, init.outcomes)};
+		return {ok: true, group: new RouterVersionedGroup<TEnv>(sink, joined, allGates, served, latest, init.outcomes)};
 	}
 
 	/**
@@ -173,7 +187,7 @@ export class RouterVersionedGroup<TEnv> {
 		}
 
 		const handlers = [entry];
-		const added = this.sink(method, full, this.gates, {served: this.served, outcomes: this.outcomes, handlers});
+		const added = this.sink(method, full, this.gates, {served: this.served, latest: this.latest, outcomes: this.outcomes, handlers});
 		if (added.ok) {
 			this.routes.set(key, handlers);
 		}
@@ -225,6 +239,27 @@ export class RouterVersionedGroup<TEnv> {
 
 		const {major, minor} = value as Partial<RouterVersion>;
 		return RouterVersionedGroup.isVersionNumber(major) && RouterVersionedGroup.isVersionNumber(minor);
+	}
+
+	/**
+	 * A frozen copy of the group's `latest` version; null when none is given;
+	 * undefined when the value is not a version the group serves.
+	 */
+	private static checkLatest(latest: unknown, served: readonly RouterVersion[]): RouterVersion | null | undefined {
+		if (latest === undefined) {
+			return null;
+		}
+
+		if (!RouterVersionedGroup.isVersion(latest)) {
+			return undefined;
+		}
+
+		const line = served.find((version) => version.major === latest.major);
+		if (line === undefined || latest.minor > line.minor) {
+			return undefined;
+		}
+
+		return Object.freeze({major: latest.major, minor: latest.minor});
 	}
 
 	private static isVersionNumber(value: unknown): boolean {

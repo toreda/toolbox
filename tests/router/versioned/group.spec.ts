@@ -479,4 +479,138 @@ describe('RouterVersionedGroup', () => {
 			});
 		});
 	});
+
+	describe('latest', () => {
+		function group(served: RouterVersion[], latest?: unknown): RouterVersionedGroup<TestEnv> {
+			const result = dispatcher.versionedGroup('/catalog', {
+				served,
+				outcomes: versionOutcomes,
+				latest: latest as RouterVersion
+			});
+			if (!result.ok) {
+				throw new Error(`expected a group, got ${result.code}`);
+			}
+
+			return result.group;
+		}
+
+		function code(served: RouterVersion[], latest: unknown): string {
+			const result = dispatcher.versionedGroup('/catalog', {
+				served,
+				outcomes: versionOutcomes,
+				latest: latest as RouterVersion
+			});
+			return result.ok ? 'ok' : result.code;
+		}
+
+		it('keeps a frozen copy of the latest version', () => {
+			const latest = v(1, 1);
+			const created = group([v(1, 2)], latest);
+			latest.minor = 2;
+
+			expect(created.latest).toEqual(v(1, 1));
+			expect(Object.isFrozen(created.latest)).toBe(true);
+		});
+
+		it('has no latest when none is given', () => {
+			expect(group([v(1, 2)]).latest).toBeNull();
+		});
+
+		it.each([
+			['a minor above the served minor', v(1, 3)],
+			['a major that is not served', v(2, 0)],
+			['null', null],
+			['a string', 'v1.0'],
+			['a fraction', v(1, 0.5)],
+			['a negative number', v(1, -1)],
+			['a missing minor', {major: 1}]
+		])('refuses %s as group-latest-invalid', (_label, latest) => {
+			expect(code([v(1, 2)], latest)).toBe('group-latest-invalid');
+		});
+
+		it('accepts the highest served version and the lowest', () => {
+			expect(code([v(1, 2)], v(1, 2))).toBe('ok');
+			dispatcher = new RouterDispatcher<TestEnv>({outcomes});
+			expect(code([v(1, 2)], v(1, 0))).toBe('ok');
+		});
+
+		it('answers latest exactly as its version, below the highest served', async () => {
+			const created = group([v(1, 2)], v(1, 1));
+			created.add('GET', '/search', v(1, 0), handler('search-1.0'));
+			created.add('GET', '/search', v(1, 1), handler('search-1.1'));
+			created.add('GET', '/search', v(1, 2), handler('search-1.2'));
+
+			expect(await (await dispatcher.fetch(request('GET', '/catalog/latest/search'), env)).text()).toBe('search-1.1');
+			expect(seen?.version).toEqual(v(1, 1));
+			expect(seen?.params.get('version')).toBe('latest');
+			expect(seen?.pattern).toBe('/catalog/:version/search');
+			expect(await (await dispatcher.fetch(request('GET', '/catalog/v1.2/search'), env)).text()).toBe('search-1.2');
+		});
+
+		it('runs the highest handler at or below latest', async () => {
+			const created = group([v(1, 2)], v(1, 1));
+			created.add('GET', '/search', v(1, 0), handler('search-1.0'));
+
+			expect(await (await dispatcher.fetch(request('GET', '/catalog/latest/search'), env)).text()).toBe('search-1.0');
+		});
+
+		it('does not find at latest a route added above it', async () => {
+			const created = group([v(1, 2)], v(1, 1));
+			created.add('GET', '/new', v(1, 2), handler('new'));
+
+			await dispatcher.fetch(request('GET', '/catalog/latest/new'), env);
+
+			expect(outcomes.notFound).toHaveBeenCalledTimes(1);
+			expect(calls).toEqual([]);
+		});
+
+		it('never serves another major at latest', async () => {
+			const created = group([v(1, 2), v(2, 0)], v(1, 2));
+			created.add('GET', '/search', v(2, 0), handler('search-2.0'));
+
+			await dispatcher.fetch(request('GET', '/catalog/latest/search'), env);
+
+			expect(outcomes.notFound).toHaveBeenCalledTimes(1);
+		});
+
+		it('reads latest as malformed in a group that has none', async () => {
+			const created = group([v(1, 2)]);
+			created.add('GET', '/search', v(1, 0), handler('search'));
+
+			await dispatcher.fetch(request('GET', '/catalog/latest/search'), env);
+
+			expect(versionOutcomes.malformed).toHaveBeenCalledWith(expect.anything(), env, 'latest');
+			expect(calls).toEqual([]);
+		});
+
+		it.each([['Latest'], ['LATEST'], ['latest1'], ['vlatest'], ['newest']])(
+			'reads %s as malformed in a group that has a latest',
+			async (segment) => {
+				const created = group([v(1, 2)], v(1, 1));
+				created.add('GET', '/search', v(1, 0), handler('search'));
+
+				await dispatcher.fetch(request('GET', `/catalog/${segment}/search`), env);
+
+				expect(versionOutcomes.malformed).toHaveBeenCalledWith(expect.anything(), env, segment);
+				expect(calls).toEqual([]);
+			}
+		);
+
+		it('resolves latest before any gate runs', async () => {
+			const result = dispatcher.versionedGroup('/gated', {
+				served: [v(1, 0)],
+				latest: v(1, 0),
+				outcomes: versionOutcomes,
+				gates: [pass('gate')]
+			});
+			if (!result.ok) {
+				throw new Error(result.code);
+			}
+			result.group.add('GET', '/x', v(1, 0), handler('x'));
+
+			await dispatcher.fetch(request('GET', '/gated/latest/x'), env);
+
+			expect(calls).toEqual(['gate', 'x']);
+		});
+	});
 });

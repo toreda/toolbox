@@ -23,4 +23,5 @@ export type RouterGroupErrorCode =
 	| 'group-prefix-too-many-segments'
 	| 'group-prefix-bad-segment'
 	| 'group-gates-invalid'
-	| 'group-versions-invalid';
+	| 'group-versions-invalid'
+	| 'group-latest-invalid';

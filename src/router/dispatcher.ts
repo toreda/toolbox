@@ -11,6 +11,7 @@
 import {Router} from '../router';
 import type {RouterAddResult} from './add/result';
 import type {RouterContext} from './context';
+import {RouterDefaults} from './defaults';
 import type {RouterDispatchError} from './dispatch/error';
 import type {RouterDispatchErrorCode} from './dispatch/error/code';
 import type {RouterDispatcherInit} from './dispatcher/init';
@@ -196,8 +197,9 @@ export class RouterDispatcher<TEnv> {
 	}
 
 	/**
-	 * The version check of a versioned route, before any gate: parse the
-	 * version segment, check its major and minor against the versions the
+	 * The version check of a versioned route, before any gate: read the
+	 * version segment (`latest` is the group's latest released version;
+	 * anything else is parsed), check its major and minor against the versions the
 	 * group serves, then pick the handler with the highest version at or
 	 * below the request's within its major. No such handler is `notFound`.
 	 */
@@ -209,7 +211,9 @@ export class RouterDispatcher<TEnv> {
 		gates: readonly RouterGate<TEnv>[]
 	): Promise<Response> {
 		const segment = matched.params.get(RouterVersionedGroup.versionParam) ?? '';
-		const version = routerVersionParse(segment);
+		// `latest` stands for the group's latest released version. A group
+		// with none has no such segment, so it is malformed like any other word.
+		const version = segment === RouterDefaults.latestSegment ? rule.latest : routerVersionParse(segment);
 		if (version === null) {
 			return this.run(request, env, null, OUTCOME_CODES, () => rule.outcomes.malformed(request, env, segment));
 		}
