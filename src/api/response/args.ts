@@ -4,8 +4,11 @@
  * @category API
  */
 export interface ApiResponseArgs {
-	/** Response body. Objects are sent as JSON. */
-	body?: string | object | null;
+	/**
+	 * Response body. A `Uint8Array` is sent as is, as `application/octet-stream`.
+	 * Any other object is sent as JSON.
+	 */
+	body?: string | Uint8Array | object | null;
 	statusText?: string;
 	/** Machine-readable error code, sent in the responder's error code header. */
 	errorCode?: string;

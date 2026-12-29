@@ -23,6 +23,15 @@ describe('ApiResponder', () => {
 			expect(await res.text()).toBe('plain');
 		});
 
+		it('sends a byte body as is, as an octet stream, copied from its source', async () => {
+			const source = new Uint8Array([1, 2, 255]);
+			const res = responder.respond(200, {body: source});
+			source[0] = 9;
+
+			expect(res.headers.get('Content-Type')).toBe('application/octet-stream');
+			expect(new Uint8Array(await res.arrayBuffer())).toEqual(new Uint8Array([1, 2, 255]));
+		});
+
 		it('sends no body when none is given', async () => {
 			const res = responder.respond(404);
 

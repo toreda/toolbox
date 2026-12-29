@@ -104,7 +104,7 @@ function encodeFallback(value: string): Uint8Array {
 function decodeFallback(bytes: Uint8Array): string {
 	let out = '';
 	for (let i = 0; i < bytes.length; ) {
-		const byte = bytes[i];
+		const byte = bytes[i] as number;
 		let code: number;
 		let size: number;
 		if (byte < 0x80) {
@@ -121,7 +121,7 @@ function decodeFallback(bytes: Uint8Array): string {
 			size = 4;
 		}
 		for (let j = 1; j < size && i + j < bytes.length; j++) {
-			code = (code << 6) | (bytes[i + j] & 0x3f);
+			code = (code << 6) | ((bytes[i + j] as number) & 0x3f);
 		}
 		i += size;
 		if (code > 0xffff) {

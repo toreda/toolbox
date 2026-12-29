@@ -36,10 +36,15 @@ export class ApiResponder {
 	public respond(status: number, args: ApiResponseArgs = {}): Response {
 		const headers = new Headers(this.defaultHeaders);
 
-		let body: string | null = null;
+		let body: string | Uint8Array<ArrayBuffer> | null = null;
 		if (!NULL_BODY_STATUSES.includes(status)) {
 			if (typeof args.body === 'string') {
 				body = args.body;
+			} else if (args.body instanceof Uint8Array) {
+				// Copied, so the response never shares a buffer the caller may reuse
+				// (a pooled `ByteWriter`), and never a `SharedArrayBuffer`.
+				body = new Uint8Array(args.body);
+				headers.set('Content-Type', 'application/octet-stream');
 			} else if (typeof args.body === 'object' && args.body !== null) {
 				body = JSON.stringify(args.body);
 				headers.set('Content-Type', 'application/json; charset=utf-8');
