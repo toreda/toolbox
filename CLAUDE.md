@@ -15,8 +15,11 @@
 
 
 # Project Goals
-* Common self-contained utilities.
+* Common reusable tools for Toreda projects. The aim is code reuse across projects.
+* Internal only: toolbox is not a public release package.
+* Nothing project-specific. No code or value here may assume one project.
 
 # High-level Code Rules
-* No dependencies. Most of the systems in this repo simple and should not require any external NPM packages. 
+* Few dependencies. Most of the systems in this repo are simple and should not require any external NPM packages.
+  * A Toreda package (e.g. `@toreda/verify`) may be used where it avoids rewriting what that package already does. Keep its imports to the files that need it.
 * Write code & systems that can safely run in `WebWorker`, `Node`, and `Browser` environments.

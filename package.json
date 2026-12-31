@@ -48,6 +48,10 @@
     }
   },
   "type": "module",
+  "dependencies": {
+    "@toreda/shared-types": "^3.0.0",
+    "@toreda/verify": "^0.13.0"
+  },
   "devDependencies": {
     "@swc/core": "^1.15.47",
     "@swc/jest": "^0.2.39",
